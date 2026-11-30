@@ -69,7 +69,61 @@ df = ler_recorte_ifsc()
 
 ## Dicionário de dados
 
-_Em construção._
+Colunas do recorte do IFSC (`data/ifsc/eficiencia_academica_2023_ifsc.csv`) e colunas criadas na preparação. Os tipos são os do recorte lido com `ler_recorte_ifsc()`.
+
+### Colunas do arquivo
+
+| Coluna | Significado | Tipo | Uso no modelo |
+|---|---|---|---|
+| `Ano` | Ano-base da coleta (sempre 2023) | inteiro | Descartada: constante |
+| `Carga Horaria` | Carga horária total do curso, em horas | inteiro | Variável numérica |
+| `Carga Horaria Mínima` | Carga horária mínima exigida para o tipo de curso | inteiro | Variável numérica |
+| `Categoria da Situação` | Situação agrupada: Concluídos, Concluintes, Evadidos ou Em Curso | texto | Alvo: origem de `evadiu` (Em Curso é removido) |
+| `Co Inst` | Código da instituição | texto | Descartada: constante no IFSC |
+| `Cod Unidade` | Código do campus | texto | Descartada: identificador (o campus entra por `Unidade de Ensino`) |
+| `Cor / Raça` | Cor ou raça declarada pelo estudante, incluindo "Não declarada" | texto | Variável categórica sensível |
+| `Código da Matricula` | Identificador da matrícula (uma por linha) | texto | Descartada: identificador |
+| `Código da Unidade de Ensino - SISTEC` | Código do campus no SISTEC | texto | Descartada: identificador |
+| `Código do Ciclo Matricula` | Identificador do ciclo, ou seja, da turma (533 turmas com desfecho) | texto | Auxiliar: vira `turma`, usada na divisão treino/teste e na validação cruzada |
+| `Código do Município com DV` | Código IBGE do município do campus | texto | Descartada: identificador, redundante com o campus |
+| `Data de Fim Previsto do Ciclo` | Data prevista para o fim da turma (sempre em 2022) | data | Descartada: usada só para criar `duracao_prevista_meses` |
+| `Data de Inicio do Ciclo` | Data de início da turma (2017 a 2022) | data | Descartada: usada só para criar `idade_ingresso` e `duracao_prevista_meses` |
+| `Data de Ocorrencia da Matricula` | Mês em que a matrícula foi feita | data | Descartada: redundante com a data de início |
+| `Eixo Tecnológico` | Área ampla do curso (12 eixos) | texto | Variável categórica |
+| `Faixa Etária` | Faixa de idade no ano-base | texto | Descartada: idade em 2023, não no ingresso (vazaria o tempo decorrido) |
+| `Fator Esforço Curso` | Peso do curso usado pela Rede Federal no cálculo de matrículas equivalentes | decimal | Variável numérica |
+| `Fonte de Financiamento` | Programa que financia a oferta (ex.: UAB, EJA, sem programa) | texto | Variável categórica |
+| `Idade` | Idade do estudante no ano-base (2023) | inteiro | Descartada: substituída por `idade_ingresso` |
+| `Instituição` | Nome da instituição | texto | Descartada: constante no IFSC |
+| `Matrícula Atendida` | Se a matrícula foi atendida no ano-base | texto | Descartada: vazamento, depende da situação no ano |
+| `Modalidade de Ensino` | Presencial ou a distância | texto | Variável categórica |
+| `Município` | No arquivo original vem com a região, e não o município | texto | Descartada: constante no IFSC (cabeçalho trocado) |
+| `Mês De Ocorrência da Situação` | Mês em que a situação final aconteceu | data | Descartada: vazamento, é a data do desfecho |
+| `Nome de Curso` | Nome do curso (147 cursos) | texto | Descartada: muitas categorias, informação já coberta por tipo, eixo e subeixo |
+| `Número de registros` | Contador (sempre 1) | inteiro | Descartada: constante |
+| `Região` | No arquivo original vem com o nome da instituição, e não a região | texto | Descartada: constante no IFSC (cabeçalho trocado) |
+| `Renda Familiar` | Faixa de renda familiar per capita em salários mínimos, incluindo "Não declarada" | texto | Variável categórica sensível |
+| `Sexo` | Sexo do estudante (F, M ou S/I) | texto | Variável categórica sensível |
+| `Situação de Matrícula` | Situação detalhada (concluída, desligada, abandono, reprovado etc.) | texto | Auxiliar: vira `situacao_matricula`, só para o experimento sem "Reprovado" (é o desfecho, vazamento se usada) |
+| `Subeixo Tecnológico` | Área específica do curso (39 subeixos) | texto | Variável categórica (subeixos raros viram "Outros") |
+| `Tipo de Curso` | FIC, técnico, tecnologia, bacharelado, licenciatura, especialização ou mestrado | texto | Variável categórica; também vira o auxiliar `grupo_curso` |
+| `Tipo de Oferta` | Integrado, subsequente, concomitante, PROEJA ou "Não se aplica" (cursos não técnicos) | texto | Variável categórica |
+| `Turno` | Matutino, vespertino, noturno, integral ou "Não se aplica" (cursos a distância) | texto | Variável categórica |
+| `UF` | Estado (sempre SC) | texto | Descartada: constante |
+| `Unidade de Ensino` | Campus (23 unidades, incluindo o centro de EAD) | texto | Variável categórica |
+| `Vagas Extraordinárias ...` e `Vagas Regulares ...` (18 colunas) | Vagas da oferta por tipo (regular ou extraordinária) e por reserva (ampla concorrência e cotas l1 a l14) | decimal | Descartadas: a maioria é quase constante; a soma vira `total_vagas` |
+
+### Colunas criadas
+
+| Coluna | Significado | Tipo | Uso no modelo |
+|---|---|---|---|
+| `evadiu` | 1 se a categoria é "Evadidos", 0 se é "Concluídos" ou "Concluintes" | inteiro | Alvo |
+| `idade_ingresso` | `Idade - (2023 - ano de início do ciclo)`: idade aproximada ao entrar no curso | inteiro | Variável numérica |
+| `duracao_prevista_meses` | Meses entre o início e o fim previsto do ciclo | decimal | Variável numérica |
+| `total_vagas` | Soma das 18 colunas de vagas (tamanho da oferta) | decimal | Variável numérica |
+| `turma` | Cópia de `Código do Ciclo Matricula` | texto | Auxiliar: grupos da divisão e da validação cruzada, nunca entra no modelo |
+| `grupo_curso` | Tipo de curso agrupado em FIC, Técnico, Superior e Pós | texto | Auxiliar: métricas por grupo, nunca entra no modelo |
+| `situacao_matricula` | Cópia de `Situação de Matrícula` | texto | Auxiliar: experimento sem "Reprovado", nunca entra no modelo |
 
 ## Decisões de tratamento
 
