@@ -6,7 +6,13 @@ Modelo de Machine Learning para estimar o risco de evasão escolar no Instituto 
 
 ## Problema e Motivação
 
-_Em construção._
+A evasão é um dos maiores problemas dos Institutos Federais. Cada estudante que sai antes de concluir é uma vaga pública que não forma ninguém e, muitas vezes, alguém que desiste de uma qualificação de que precisava.
+
+No IFSC o problema é grande: no recorte usado aqui, **61,7% das 17.839 matrículas com desfecho conhecido terminaram em evasão**. A taxa muda bastante conforme o tipo de oferta, o turno, a renda e outros fatores do perfil de ingresso.
+
+A proposta é um **sistema de alerta precoce**: a partir do perfil de ingresso, o modelo estima a probabilidade de evasão, para que o campus ofereça apoio (assistência estudantil, tutoria, acompanhamento) antes que o estudante desista.
+
+O modelo é uma **ferramenta de apoio**. Ele não deve ser usado para selecionar, excluir ou punir estudantes. A análise ética e as limitações estão no [relatório](docs/relatorio.md).
 
 ## Dados
 
