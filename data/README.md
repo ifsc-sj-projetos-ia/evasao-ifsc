@@ -110,10 +110,35 @@ Resultado: **17.839 registros, 61,7% de evasão**.
 ### Limpeza
 
 - **7 registros removidos** por idade de ingresso impossível (menor que 14 ou maior que 80 anos, por exemplo 2 e 109 anos): erros de cadastro.
+- **Sem valores nulos e sem linhas duplicadas** no recorte. Ausências aparecem como categorias explícitas ("Não declarada"), mantidas como categoria própria.
+- **Subeixos tecnológicos com menos de 50 registros no treino** viram "Outros" (38 → 30 categorias). A contagem usa só o treino.
+
+O passo a passo, com o antes e o depois de cada etapa, está em [`notebooks/02_preparacao.ipynb`](../notebooks/02_preparacao.ipynb).
 
 ### Divisão treino/teste
 
-**Estratificada aleatória** (80/20, `stratify=y`, `random_state=42`). A divisão por ano de início **não** é usada: como o arquivo reúne ciclos com término previsto em 2022, o ano de início indica a duração do curso (2017 = bacharelado, 2022 = FIC curto), e separar por ano seria separar por tipo de curso.
+**Por turma, estratificada pelo alvo** (`StratifiedGroupKFold`, 5 folds, 1 para teste, `random_state=42`):
+
+| Conjunto | Registros | Turmas | Evasão |
+|---|---|---|---|
+| Treino | 14.273 | 412 | 61,7% |
+| Teste | 3.559 | 121 | 61,8% |
+
+- Cada `Código do Ciclo Matricula` é uma **turma** (533 no total, mediana de 29 alunos). Alunos da mesma turma compartilham curso, campus, carga horária e datas, e tendem a ter o mesmo desfecho: **só a taxa de evasão dos colegas de turma já prevê o desfecho com ROC-AUC de 0,75**. Numa divisão aleatória, colegas de turma ficariam em treino e teste, e o resultado seria otimista demais. Como o sistema seria usado em **turmas novas**, nenhuma turma aparece nos dois conjuntos.
+- **A validação cruzada dos modelos também é por turma:** `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` com `groups=treino["turma"]`.
+- A divisão por ano de início **não** é usada: como o arquivo reúne ciclos com término previsto em 2022, o ano de início indica a duração do curso (2017 = bacharelado, 2022 = FIC curto).
+
+### Arquivos gerados (`python -m src.preparar_dados`)
+
+`data/processed/treino.csv` e `data/processed/teste.csv` (não versionados; gerados em segundos). Colunas:
+- **17 variáveis do modelo** (`FEATURES` em `src/preparar_dados.py`);
+- **alvo** `evadiu`;
+- **3 colunas auxiliares, que NUNCA entram no modelo:**
+  - `turma`: grupos da validação cruzada;
+  - `grupo_curso`: FIC / Técnico / Superior / Pós, para métricas por grupo;
+  - `situacao_matricula`: para o experimento sem "Reprovado". É o próprio desfecho, então usá-la como variável seria vazamento.
+
+Use sempre `separar_X_y(df)` (ou `separar_X_y(df, sem_sensiveis=True)`) para montar `X` e `y`.
 
 ### Problemas de qualidade encontrados
 
