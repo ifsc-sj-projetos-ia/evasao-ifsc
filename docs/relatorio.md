@@ -38,7 +38,29 @@ Os dados são os microdados de Eficiência Acadêmica 2023 da Plataforma Nilo Pe
 
 ## 3. Resultados
 
-_Em construção._
+Todos os modelos foram comparados com validação cruzada por turma (5 partes) no treino. A métrica principal é o ROC-AUC, e a secundária é o F1-macro. A acurácia e o recall da classe "evadiu" enganam aqui: um modelo que diz "todo mundo evade" já acerta 61,7% e tem recall de 100%.
+
+| Modelo | ROC-AUC | F1-macro |
+|---|---|---|
+| **Random Forest** | **0,723** | **0,640** |
+| XGBoost | 0,714 | 0,636 |
+| Random Forest (sem variáveis sensíveis) | 0,705 | 0,628 |
+| XGBoost (sem variáveis sensíveis) | 0,694 | 0,627 |
+| Regressão Logística (baseline) | 0,679 | 0,620 |
+| Dummy ("todo mundo evade") | 0,500 | 0,382 |
+
+**Modelo final: Random Forest com as variáveis sensíveis.** A escolha seguiu uma regra combinada antes de ver os resultados: fica o maior ROC-AUC, com desempate pelo modelo mais simples quando a diferença é menor que 0,01, e sem as variáveis sensíveis se tirá-las custar menos de 0,01. O XGBoost ficou 0,009 abaixo, mas é mais complexo. Tirar as variáveis sensíveis custou 0,018 (ver seção 4).
+
+**No teste** (20% dos registros, em 121 turmas que o modelo nunca viu, usado uma única vez), o modelo final teve **ROC-AUC de 0,718 e F1-macro de 0,642**, quase igual à validação cruzada. Com o limiar de 0,5, o alerta encontra 61,7% dos alunos que evadem e acerta em 76,7% das vezes que dispara.
+
+O que mais pesa na previsão (SHAP) são as características do curso: duração prevista, carga horária e campus. Depois vêm a renda familiar e a idade de ingresso. Por grupo de curso, o alerta é mais útil nos cursos técnicos (ROC-AUC de 0,76 no teste). Nos superiores o ROC-AUC é alto (0,80), mas quase todos os alunos entram no alerta, porque quase todos evadem na base. O ponto fraco são os cursos FIC, metade dos alunos, onde o alerta encontra menos da metade dos que evadem (ROC-AUC de 0,64), e a pós-graduação, com o pior ROC-AUC (0,54 no teste).
+
+Dois experimentos do notebook 03, feitos com o XGBoost, ajudam a entender o teto do modelo:
+
+- **Sem os registros "Reprovado"**, o ROC-AUC sobe de 0,71 para 0,81. A reprovação, quase toda por frequência em cursos FIC, é o tipo de evasão que o perfil de ingresso menos consegue prever.
+- **Limiar:** com 0,3, o alerta encontra 92% dos que evadem, mas marca 85% de todos os alunos. Com 0,7, acerta 87% das vezes, mas deixa de fora dois terços dos que evadem. O limiar de 0,5 equilibra as duas classes.
+
+Detalhes: [`notebooks/03_modelagem.ipynb`](../notebooks/03_modelagem.ipynb) (comparação dos modelos) e [`notebooks/04_modelo_final.ipynb`](../notebooks/04_modelo_final.ipynb) (escolha, análise por grupos e teste).
 
 ## 4. Análise ética
 
@@ -48,9 +70,30 @@ Sexo, cor/raça e renda familiar estão na base e têm taxas de evasão diferent
 
 Por isso a decisão não foi tomada no chute. O modelo é treinado com e sem essas três variáveis. Se a versão sem elas perder menos de 0,01 de ROC-AUC, o modelo final fica sem elas. Se perder 0,01 ou mais, ficamos com elas e mostramos o desempenho separado por grupo.
 
+**Resultado:** sem as três variáveis, o ROC-AUC do Random Forest cai de 0,723 para 0,705, uma perda de 0,018. Pela regra, o modelo final fica **com** elas. É uma diferença pequena, do tamanho da variação entre as partes da validação cruzada (desvio de cerca de 0,02), e a seção abaixo mostra o preço dessa escolha.
+
 ### Desempenho por grupo
 
-_Em construção._
+A métrica que mais importa aqui é a **taxa de falsos positivos**: dos alunos que concluíram, quantos o modelo marcou "de risco" sem precisar. É esse erro que pode estigmatizar. Os valores abaixo vêm da validação cruzada por turma, com o modelo final.
+
+| Grupo | Evasão real | Falsos positivos (com as variáveis) | Falsos positivos (sem as variáveis) |
+|---|---|---|---|
+| Mulheres | 58% | 32% | 34% |
+| Homens | 66% | 41% | 40% |
+| Branca | 59% | 34% | 37% |
+| Parda | 66% | 40% | 33% |
+| Preta | 66% | 48% | 47% |
+| Renda acima de 3,5 SM | 51% | 19% | 24% |
+| Renda até 0,5 SM | 69% | 54% | 46% |
+
+![Falsos positivos por grupo](img/final_justica_falsos_positivos.png)
+
+- **O modelo não erra igual para todos.** Os grupos mais vulneráveis (pretos, pardos, homens e a menor faixa de renda) são os mais marcados "de risco" sem precisar.
+- **Parte disso vem da realidade:** esses grupos evadem mais de fato, e um modelo que acerta a taxa de cada grupo acaba marcando mais alunos deles.
+- **Tirar as variáveis sensíveis ajuda pouco e de forma desigual.** A diferença de falsos positivos entre as faixas de renda cai de 0,35 para 0,22, e entre os sexos de 0,09 para 0,06. Em cor/raça ela fica igual (0,15), porque o curso, o campus e o turno já carregam boa parte dessa informação. Tirar a variável não tira o viés.
+- **No teste**, as diferenças continuam entre os sexos (23% de falsos positivos nas mulheres contra 42% nos homens) e entre brancos e pardos (28% contra 41%). Entre pretos, a taxa cai para 32%, mas o teste tem só cerca de 100 concluintes pretos, então esse número é instável.
+
+**Como isso afeta o uso:** o alerta só é aceitável se servir para **oferecer** apoio, nunca para restringir. Para um aluno marcado sem precisar, o custo é receber uma oferta de ajuda que não vai usar. Se o alerta fosse usado para negar algo, esse mesmo erro recairia de forma desproporcional sobre os grupos que já evadem mais. Um uso real deveria acompanhar essas taxas por grupo ao longo do tempo.
 
 ### Risco de estigmatização
 

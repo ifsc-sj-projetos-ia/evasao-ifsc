@@ -40,7 +40,41 @@ Detalhes e justificativas de cada decisão: [`data/README.md`](data/README.md). 
 
 ## Modelo e Resultados
 
-_Em construção._
+Classificação binária supervisionada: o modelo recebe o perfil de ingresso e devolve a probabilidade de evasão. Todos os modelos foram comparados com **validação cruzada por turma** (5 partes) no treino, com o **ROC-AUC** como métrica principal e o **F1-macro** como secundária. A acurácia não serve aqui: um modelo que diz "todo mundo evade" já acerta 61,7%.
+
+| Modelo | ROC-AUC | F1-macro |
+|---|---|---|
+| **Random Forest** | **0,723** | **0,640** |
+| XGBoost | 0,714 | 0,636 |
+| Random Forest (sem variáveis sensíveis) | 0,705 | 0,628 |
+| XGBoost (sem variáveis sensíveis) | 0,694 | 0,627 |
+| Regressão Logística (baseline) | 0,679 | 0,620 |
+| Dummy ("todo mundo evade") | 0,500 | 0,382 |
+
+**Modelo final: Random Forest com as variáveis sensíveis**, escolhido por uma regra definida antes dos resultados: maior ROC-AUC, desempate pelo modelo mais simples quando a diferença é menor que 0,01, e sem sexo, cor/raça e renda se tirá-las custar menos de 0,01. Tirá-las custou 0,018.
+
+**Resultado no teste** (20% dos registros, em turmas que o modelo nunca viu, usado uma única vez):
+
+| Métrica | Validação cruzada | Teste |
+|---|---|---|
+| ROC-AUC | 0,720 | **0,718** |
+| F1-macro | 0,641 | **0,642** |
+| Recall (evadiu) | 0,658 | 0,617 |
+| Precisão (evadiu) | 0,746 | 0,767 |
+
+Na coluna da validação cruzada, as métricas são calculadas sobre todas as previsões juntas (cada aluno previsto pelo modelo que não viu a turma dele). Por isso o ROC-AUC sai 0,720, e não 0,723 como na média das 5 partes da tabela anterior.
+
+<p>
+  <img src="docs/img/final_curva_roc_teste.png" width="45%" alt="Curva ROC do modelo final">
+  <img src="docs/img/final_shap_importancia.png" width="45%" alt="Variáveis que mais pesam na previsão">
+</p>
+
+- O que mais pesa na previsão são as características do **curso** (duração prevista, carga horária e campus), seguidas da renda familiar e da idade de ingresso.
+- O alerta é mais útil nos cursos técnicos. O ponto fraco são os cursos FIC, onde a evasão (muitas vezes reprovação por falta) depende do que acontece durante o curso, e a pós-graduação, com o pior ROC-AUC.
+- O modelo **não erra igual para todos os grupos**: concluintes pretos, pardos, homens e de baixa renda são marcados "de risco" sem precisar com mais frequência. A análise completa está no [relatório](docs/relatorio.md).
+- Um ROC-AUC de cerca de 0,72 é o limite do que o perfil de ingresso consegue dizer. Dados de notas e frequência do primeiro semestre seriam o próximo passo.
+
+Detalhes em [`03_modelagem.ipynb`](notebooks/03_modelagem.ipynb) (comparação) e [`04_modelo_final.ipynb`](notebooks/04_modelo_final.ipynb) (escolha, análise por grupos e teste).
 
 ## Como executar
 
@@ -73,9 +107,7 @@ Gera `data/processed/treino.csv` e `data/processed/teste.csv` a partir do recort
 python -m src.treinar
 ```
 
-Treina a Random Forest e salva o modelo em `models/modelo_final.joblib`.
-
-> O script `src/treinar.py` ainda está sendo finalizado.
+Treina a Random Forest e salva o modelo em `models/modelo_final.joblib`, em cerca de 15 segundos.
 
 ### 4. Abrir a demo
 
@@ -94,6 +126,7 @@ Os notebooks já estão no repositório com os resultados, para leitura direta n
 | [`01_exploracao.ipynb`](notebooks/01_exploracao.ipynb) | Análise exploratória | ~15 s |
 | [`02_preparacao.ipynb`](notebooks/02_preparacao.ipynb) | Preparação dos dados, etapa por etapa | ~10 s |
 | [`03_modelagem.ipynb`](notebooks/03_modelagem.ipynb) | Modelos, comparação, limiar, SHAP, justiça e erros | ~40 min (buscas de hiperparâmetros) |
+| [`04_modelo_final.ipynb`](notebooks/04_modelo_final.ipynb) | Escolha do modelo final, análise por grupos, SHAP e teste | ~5 min |
 
 Para executar de novo, abra no VS Code ou no Jupyter, ou rode:
 
@@ -121,7 +154,8 @@ evasao-ifsc/
 ├── notebooks/
 │   ├── 01_exploracao.ipynb
 │   ├── 02_preparacao.ipynb
-│   └── 03_modelagem.ipynb
+│   ├── 03_modelagem.ipynb
+│   └── 04_modelo_final.ipynb
 ├── src/
 │   ├── carregar_dados.py       ← leitura dos microdados e recorte do IFSC
 │   ├── preparar_dados.py       ← alvo, variáveis, limpeza e divisão por turma
