@@ -14,7 +14,7 @@ No IFSC o problema é grande: no recorte usado aqui, **61,7% das 17.839 matrícu
 
 A proposta é um **sistema de alerta precoce**: a partir do perfil de ingresso, o modelo estima a probabilidade de evasão, para que o campus ofereça apoio (assistência estudantil, tutoria, acompanhamento) antes que o estudante desista.
 
-O modelo é uma **ferramenta de apoio**. Ele não deve ser usado para selecionar, excluir ou punir estudantes. A análise ética e as limitações estão no [relatório](docs/relatorio.md).
+O modelo é uma **ferramenta de apoio**. Ele não deve ser usado para selecionar, excluir ou punir estudantes. A análise ética e as limitações estão no [relatório](docs/relatorio.md). Os slides da apresentação estão em [`docs/apresentacao.pdf`](docs/apresentacao.pdf).
 
 ## Dados
 
@@ -161,6 +161,7 @@ evasao-ifsc/
 │   └── ifsc/                   ← recorte do IFSC (versionado)
 ├── docs/
 │   ├── relatorio.md            ← escopo, requisitos e análise ética
+│   ├── apresentacao.pdf        ← slides da apresentação
 │   └── img/                    ← gráficos dos notebooks
 ├── models/                     ← modelo treinado (gerado por src/treinar.py)
 ├── notebooks/
