@@ -2,7 +2,9 @@
 
 Modelo de Machine Learning para estimar o risco de evasão escolar no Instituto Federal de Santa Catarina (IFSC) a partir do perfil de ingresso do estudante, usando os microdados públicos da Plataforma Nilo Peçanha (PNP).
 
-> 🚧 Projeto em desenvolvimento: as seções abaixo serão completadas ao longo do projeto.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ifsc-sj-projetos-ia/evasao-ifsc/blob/main/notebooks/colab_completo.ipynb)
+
+<img src="docs/img/app_previsao_alto.png" width="80%" alt="Tela de previsão do app">
 
 ## Problema e Motivação
 
@@ -78,7 +80,9 @@ Detalhes em [`03_modelagem.ipynb`](notebooks/03_modelagem.ipynb) (comparação) 
 
 ## Como executar
 
-Requer **Python 3.11** e Git.
+**Sem instalar nada:** abra o [notebook do Colab](https://colab.research.google.com/github/ifsc-sj-projetos-ia/evasao-ifsc/blob/main/notebooks/colab_completo.ipynb) e use *Ambiente de execução → Executar tudo*. Ele clona o repositório, instala as dependências, prepara os dados, treina e avalia o modelo final em poucos minutos.
+
+**Na sua máquina:** requer **Python 3.11** e Git.
 
 ### 1. Instalação
 
@@ -117,6 +121,13 @@ streamlit run app/app.py
 
 O navegador abre em `http://localhost:8501`. Na aba **Previsão**, escolha campus, curso, turno e o perfil do estudante para ver a probabilidade estimada de evasão, o nível de risco e os fatores que mais pesaram. As abas **Exploração** e **Sobre o modelo** mostram os dados e as limitações.
 
+<p>
+  <img src="docs/img/app_previsao_baixo.png" width="45%" alt="Perfil de risco baixo">
+  <img src="docs/img/app_previsao_alto.png" width="45%" alt="Perfil de risco alto">
+</p>
+
+Mesmo curso (Técnico em Eletrônica, Campus Florianópolis), dois perfis: integrado vespertino aos 16 anos (11%, risco baixo) e subsequente noturno aos 32 anos com renda de até 0,5 salário mínimo (75%, risco alto).
+
 ### 5. Notebooks
 
 Os notebooks já estão no repositório com os resultados, para leitura direta no GitHub:
@@ -127,6 +138,7 @@ Os notebooks já estão no repositório com os resultados, para leitura direta n
 | [`02_preparacao.ipynb`](notebooks/02_preparacao.ipynb) | Preparação dos dados, etapa por etapa | ~10 s |
 | [`03_modelagem.ipynb`](notebooks/03_modelagem.ipynb) | Modelos, comparação, limiar, SHAP, justiça e erros | ~40 min (buscas de hiperparâmetros) |
 | [`04_modelo_final.ipynb`](notebooks/04_modelo_final.ipynb) | Escolha do modelo final, análise por grupos, SHAP e teste | ~5 min |
+| [`colab_completo.ipynb`](notebooks/colab_completo.ipynb) | Projeto de ponta a ponta no Colab: dados, treino e avaliação no teste | alguns minutos no Colab (com a instalação), ~1 min local |
 
 Para executar de novo, abra no VS Code ou no Jupyter, ou rode:
 
@@ -155,7 +167,8 @@ evasao-ifsc/
 │   ├── 01_exploracao.ipynb
 │   ├── 02_preparacao.ipynb
 │   ├── 03_modelagem.ipynb
-│   └── 04_modelo_final.ipynb
+│   ├── 04_modelo_final.ipynb
+│   └── colab_completo.ipynb    ← tudo de ponta a ponta no Colab
 ├── src/
 │   ├── carregar_dados.py       ← leitura dos microdados e recorte do IFSC
 │   ├── preparar_dados.py       ← alvo, variáveis, limpeza e divisão por turma
