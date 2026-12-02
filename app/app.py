@@ -62,6 +62,26 @@ OPCOES_RENDA = {
     "Não declarada": "Não declarada",
 }
 
+NOMES_LEGIVEIS = {
+    "Tipo de Curso": "Tipo de curso",
+    "Tipo de Oferta": "Tipo de oferta",
+    "Modalidade de Ensino": "Modalidade",
+    "Turno": "Turno",
+    "Eixo Tecnológico": "Eixo",
+    "Subeixo Tecnológico": "Subeixo",
+    "Unidade de Ensino": "Campus",
+    "Fonte de Financiamento": "Financiamento",
+    "Carga Horaria": "Carga horária",
+    "Carga Horaria Mínima": "Carga horária mínima",
+    "Fator Esforço Curso": "Fator de esforço do curso",
+    "duracao_prevista_meses": "Duração prevista",
+    "total_vagas": "Vagas da oferta",
+    "Sexo": "Sexo",
+    "Cor / Raça": "Cor / raça",
+    "Renda Familiar": "Renda familiar",
+    "idade_ingresso": "Idade no ingresso",
+}
+
 AVISO = (
     "**Ferramenta de apoio.** O resultado é uma estimativa feita a partir do perfil de "
     "ingresso e erra com frequência. Ele **não deve ser usado para selecionar, excluir ou "
@@ -126,6 +146,26 @@ def contribuicoes(modelo, aluno: pd.DataFrame) -> pd.Series:
     return por_coluna.groupby(level=0).sum()
 
 
+def rotulo_legivel(variavel: str, valor) -> str:
+    """Texto curto "Variável: valor" para o gráfico de contribuições."""
+    if variavel == "Renda Familiar":
+        valor = {v: k for k, v in OPCOES_RENDA.items()}.get(valor, valor)
+    elif variavel == "Sexo":
+        valor = {v: k for k, v in OPCOES_SEXO.items()}.get(valor, valor)
+    elif variavel == "idade_ingresso":
+        valor = f"{valor} anos"
+    elif variavel == "duracao_prevista_meses":
+        valor = f"{valor:.0f} meses"
+    elif variavel in ("Carga Horaria", "Carga Horaria Mínima"):
+        valor = f"{valor:.0f} h"
+    elif variavel == "Fator Esforço Curso":
+        valor = f"{valor:.2f}".replace(".", ",")
+    elif variavel == "total_vagas":
+        valor = f"{valor:.0f}"
+    texto = f"{NOMES_LEGIVEIS.get(variavel, variavel)}: {valor}"
+    return texto if len(texto) <= 45 else texto[:44] + "…"
+
+
 def nivel_de_risco(probabilidade: float) -> tuple[str, str]:
     if probabilidade >= LIMITE_ALTO:
         return "Alto", "🔴"
@@ -184,19 +224,34 @@ def tela_previsao(modelo, ofertas: pd.DataFrame) -> None:
     )
 
     st.markdown("**O que mais pesou nesta estimativa**")
-    contrib = contribuicoes(modelo, aluno)
+    contrib = contribuicoes(modelo, aluno) * 100  # em pontos percentuais
     principais = contrib.reindex(contrib.abs().sort_values().index[-8:])
-    rotulos = [f"{v} = {aluno.iloc[0][v]}" for v in principais.index]
-    fig, ax = plt.subplots(figsize=(7, 3.8))
-    ax.barh(rotulos, principais.values,
-            color=["crimson" if v > 0 else "steelblue" for v in principais])
+    rotulos = [rotulo_legivel(v, aluno.iloc[0][v]) for v in principais.index]
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    barras = ax.barh(rotulos, principais.values,
+                     color=["#c0392b" if v > 0 else "#2e86c1" for v in principais])
+    ax.bar_label(barras, labels=[f"{v:+.1f}".replace(".", ",") for v in principais],
+                 padding=3, fontsize=9)
     ax.axvline(0, color="gray", linewidth=1)
-    ax.set_xlabel("← diminui o risco          aumenta o risco →")
+    limite = principais.abs().max() * 1.3
+    ax.set_xlim(-limite, limite)
+    ax.set_xlabel("pontos percentuais de risco   (← diminui | aumenta →)")
+    ax.tick_params(labelsize=9)
+    for lado in ("top", "right"):
+        ax.spines[lado].set_visible(False)
     fig.tight_layout()
-    st.pyplot(fig)
-    st.caption(
-        "Contribuição de cada variável (SHAP) para a estimativa deste perfil. "
-        "Vermelho aumenta o risco; azul diminui."
+
+    coluna_grafico, coluna_texto = st.columns([3, 2])
+    coluna_grafico.pyplot(fig)
+    coluna_texto.caption(
+        "Contribuição de cada variável (SHAP) para a estimativa deste perfil, em pontos "
+        "percentuais. **Vermelho** aumenta o risco; **azul** diminui. As contribuições "
+        "somadas à média do modelo (50%) dão a probabilidade estimada."
+    )
+    coluna_texto.caption(
+        "São associações aprendidas dos dados, não causas: o modelo não sabe por que "
+        "um estudante evade."
     )
 
 
@@ -215,9 +270,10 @@ def tela_exploracao() -> None:
         ("eda_evasao_idade_ingresso.png", "Por idade no ingresso"),
         ("eda_evasao_campus.png", "Por campus"),
     ]
-    for arquivo, titulo in graficos:
-        caminho = PASTA_IMG / arquivo
-        if caminho.exists():
+    existentes = [(PASTA_IMG / a, t) for a, t in graficos if (PASTA_IMG / a).exists()]
+    colunas = st.columns(2)
+    for i, (caminho, titulo) in enumerate(existentes):
+        with colunas[i % 2]:
             st.markdown(f"**{titulo}**")
             st.image(str(caminho))
 
@@ -226,10 +282,10 @@ def tela_sobre() -> None:
     st.subheader("Sobre o modelo")
     st.markdown(
         """
-- **Modelo:** Random Forest treinado com o perfil de ingresso (17 variáveis do curso e do estudante).
-- **Desempenho:** ROC-AUC de cerca de 0,72 na validação cruzada por turma. O modelo ordena razoavelmente os alunos por risco, mas **erra bastante** em casos individuais.
-- **Onde ele erra mais:** em cursos FIC (encontra só metade dos alunos que evadem) e nos cursos superiores (marca quase todos como risco).
-- **Justiça:** o modelo marca como risco, sem necessidade, mais alunos pretos, pardos e de menor renda do que brancos e de maior renda.
+- **Modelo:** Random Forest treinado com o perfil de ingresso (17 variáveis do curso e do estudante), escolhido entre Regressão Logística, Random Forest e XGBoost.
+- **Desempenho:** ROC-AUC de 0,718 no teste, em turmas que o modelo nunca viu (0,720 na validação cruzada por turma). Com o limiar de 50%, o alerta encontra 62% dos alunos que evadem e acerta em 77% das vezes que dispara. O modelo ordena razoavelmente os alunos por risco, mas **erra bastante** em casos individuais.
+- **Onde ele erra mais:** em cursos FIC (encontra menos da metade dos alunos que evadem), nos cursos superiores (marca quase todos como risco) e na pós-graduação.
+- **Justiça:** o modelo marca como risco, sem necessidade, mais alunos pretos, pardos, homens e de menor renda do que os demais.
 - **O que ele não sabe:** notas, frequência, saúde, trabalho e motivação, que pesam muito na evasão.
 
 Detalhes no [relatório](https://github.com/ifsc-sj-projetos-ia/evasao-ifsc/blob/main/docs/relatorio.md) e no [notebook de modelagem](https://github.com/ifsc-sj-projetos-ia/evasao-ifsc/blob/main/notebooks/03_modelagem.ipynb).
